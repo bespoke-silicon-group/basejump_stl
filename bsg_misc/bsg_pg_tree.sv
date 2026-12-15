@@ -58,7 +58,7 @@ module bsg_pg_tree
 	begin: rof
     if (node_type_p[i] == 0) // so called "black cell" from Weste & Harris 4th ed
       begin: blk             // g[l_edge_p] should be assigned to faster input of AND gate
-      	assign p[o_edge_p[i]] = p[l_edge_p[i]] | p[r_edge_p[i]];
+      	assign p[o_edge_p[i]] = p[l_edge_p[i]] & p[r_edge_p[i]];
       	assign g[o_edge_p[i]] = g[r_edge_p[i]] | (g[l_edge_p[i]] & p[r_edge_p[i]]);      
       end
     else if (node_type_p[i] == 1) // "grey cell"
