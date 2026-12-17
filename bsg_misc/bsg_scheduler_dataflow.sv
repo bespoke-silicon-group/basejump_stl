@@ -166,7 +166,7 @@ module bsg_scheduler_dataflow #(`BSG_INV_PARAM(els_p)
        ,.reset_i     (reset_i)
        
        // we write if there is space, and we have incoming data
-       ,.we_i        (insert_allocated_id_one_hot_o[i] & v_i)
+       ,.we_i        (insert_allocated_id_one_hot_o[i] & insert_v_i)
 
        ,.src_tags_v_i   (insert_src_tags_v_i   )
        ,.src_tags_i     (insert_src_tags_i     )
@@ -188,7 +188,7 @@ module bsg_scheduler_dataflow #(`BSG_INV_PARAM(els_p)
     begin
       $display("reset_i=%b insert_v_i=%b insert_src_tags_v_i=%b insert_src_tags_i=%b insert_src_yumi=%b insert_allocated_id_one_hot_o=%b wakeup_tags_v_i=%b wakeup_tags_i=%b selected_operation_one_hot_o=%b select_operation_v_o=%b busies_lo=%b, active_r_lo=%b ready_to_issue=%b bypass_lo=%b"
                , reset_i, insert_v_i, insert_src_tags_v_i, insert_src_tags_i, insert_src_yumi_o, insert_allocated_id_one_hot_o, wakeup_tags_v_i, wakeup_tags_i
-               , selected_operation_one_hot_o, selected_operation_v_o, busies_lo, active_r_lo, ready_to_issue, bypass_lo);
+               , selected_operation_one_hot_o, selected_operation_v_o, busies_lo, active_r_lo, ready_to_issue, selected_bypass_lo);
     end
   
   bsg_priority_encode_one_hot_out #(
@@ -216,7 +216,7 @@ module bsg_scheduler_dataflow #(`BSG_INV_PARAM(els_p)
    ,.alloc_id_v_o      (alloc_id_v_lo)
    
    // an input for the leaf module; and an output for this module
-   ,.alloc_yumi_i      (src_yumi_o)
+   ,.alloc_yumi_i      (insert_src_yumi_o)
    
    // deallocate spot for instruction that has been selected
    ,.dealloc_ids_i     (selected_operation_one_hot_o)
