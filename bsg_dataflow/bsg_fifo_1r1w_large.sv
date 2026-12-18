@@ -168,7 +168,10 @@ module bsg_fifo_1r1w_large #(parameter `BSG_INV_PARAM(width_p)
    logic                big_enq, big_deq,   big_deq_r;
 
    always_ff @(posedge clk_i)
-     big_deq_r <= big_deq;
+     if (reset_i)
+       big_deq_r <= 1'b0;
+     else
+       big_deq_r <= big_deq;
 
    bsg_fifo_1rw_large #(.width_p(width_p*2)
                         ,.els_p (els_p >> 1)
