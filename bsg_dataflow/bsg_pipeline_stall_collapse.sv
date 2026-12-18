@@ -60,6 +60,8 @@ if (debug_p)
 	if (skip_p[i]) 
         begin : kip
 	   assign v_r_lo[i] = v_li[i];
+	   // no register to enable; drive en_o so the output is not left floating
+	   assign en_o[i] = 1'b0;
 	end
 	else
 	  begin : tage
