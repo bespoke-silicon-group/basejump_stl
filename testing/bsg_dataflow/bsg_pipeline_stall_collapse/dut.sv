@@ -1,5 +1,7 @@
-module dut (input clk_i
+module dut #(parameter logic [2:0] stage_skip_p = '0)
+	   (input clk_i
 	    ,input reset_i
+	    ,input global_stall_i
 	    ,input v_i
 	    ,output ready_and_o
 	    ,input [1:0][31:0] data_i
@@ -26,9 +28,8 @@ module dut (input clk_i
    } pipeline_s;
    
 
-   // you can tweak level of pipelining by specify which pipeline stages you want to skip registers
-   
-   parameter stage_skip_p = '0;
+   // you can tweak level of pipelining by specifying, in stage_skip_p, which
+   // pipeline stages you want to skip registers for
 
    pipeline_s stage_li, stage_lo;
 
@@ -49,6 +50,7 @@ module dut (input clk_i
 `endif   
 
    wire [2:0] en_lo;
+   wire [2:0] valid_lo;   // valid_lo[0] is the last stage
    
    bsg_pipeline_stall_collapse #(.stages_p(3)
 				 ,.skip_p(stage_skip_p)
@@ -57,9 +59,10 @@ module dut (input clk_i
       ,.reset_i(reset_i)
 
       ,.valid_i(v_i)
+      ,.global_stall_i(global_stall_i)
       ,.ready_and_o(ready_and_o)
 
-      ,.valid_o(v_o)
+      ,.valid_o(valid_lo)
       ,.ready_and_i(ready_and_i)
 
       // control lines to segmented dff
@@ -84,5 +87,6 @@ module dut (input clk_i
    assign stage_li.s3.d = stage_lo.s2.c[31:16] + stage_lo.s2.c[15:0];
 
    assign data_o = stage_lo.s3.d;
+   assign v_o    = valid_lo[0];
    
 endmodule
