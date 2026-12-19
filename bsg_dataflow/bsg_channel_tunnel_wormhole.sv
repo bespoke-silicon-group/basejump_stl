@@ -557,14 +557,23 @@ module  bsg_channel_tunnel_wormhole
     logic [width_p-1:0] ififo_data_lo;
     
     // This large fifo holds all data flits received from sender.
-    // All wormhole header flits are stored inside bsg_channel_tunnel, so
-    // the size of ififo should be ((max_num_flits-1) * remote_credits_p), which
-    // is exactly (max_payload_flits_p * remote_credits_p).
+    // All wormhole header flits are stored inside bsg_channel_tunnel, which
+    // returns a header's credit when the header is dequeued (below), before
+    // the packet's payload flits have left the ififo. So, besides the payloads
+    // of the up to remote_credits_p packets whose headers still hold credits,
+    // the ififo must hold what remains of the payload of the packet being
+    // sent on link_o, a total of ((remote_credits_p+1) * max_payload_flits_p).
+    // With less space, a consumer that stalls in the middle of a packet fills
+    // the ififo and blocks multi_data_i for every channel.
+    // bsg_fifo_1r1w_large requires an even number of elements.
+    localparam ififo_els_lp       = (remote_credits_p+1)*max_payload_flits_p;
+    localparam ififo_large_els_lp = ififo_els_lp + (ififo_els_lp % 2);
+
     if (use_pseudo_large_fifo_p == 0)
       begin: use_large
         bsg_fifo_1r1w_large 
        #(.width_p(width_p)
-        ,.els_p  (remote_credits_p*max_payload_flits_p)
+        ,.els_p  (ififo_large_els_lp)
         ) ififo
         (.clk_i      (clk_i)
         ,.reset_i    (reset_i)
@@ -582,7 +591,7 @@ module  bsg_channel_tunnel_wormhole
       begin: pseudo_large
         bsg_fifo_1r1w_pseudo_large 
        #(.width_p (width_p)
-        ,.els_p   (remote_credits_p*max_payload_flits_p)
+        ,.els_p   (ififo_els_lp)
         ) ififo
         (.clk_i      (clk_i)
         ,.reset_i    (reset_i)
