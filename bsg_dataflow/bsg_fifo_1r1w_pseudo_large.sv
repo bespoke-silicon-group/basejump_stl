@@ -143,6 +143,14 @@ module bsg_fifo_1r1w_pseudo_large #(parameter `BSG_INV_PARAM(width_p )
    else
      assign little_will_have_space = little_ready_lo;
 
+   // whether the little fifo will be empty after this cycle's deque, if any
+   wire little_empty_after_deq;
+
+   if (early_yumi_p)
+     assign little_empty_after_deq = ~v_o | (yumi_i & little_ready_lo);
+   else
+     assign little_empty_after_deq = ~v_o;
+
    // whether we dequed something on the last cycle
 
    always_ff @(posedge clk_i)
@@ -194,12 +202,15 @@ module bsg_fifo_1r1w_pseudo_large #(parameter `BSG_INV_PARAM(width_p )
 
              // if there is data in big fifo
              // and we are not enqueing to the big fifo
-             // and the little fifo is empty
-             // we can grab another word
+             // and the little fifo will be empty after this cycle's deque
+             // we can grab another word; the little fifo will then
+             // have room for it next cycle.
 
-             // we do not test for the yumi signal here
-             // because an empty little fifo cannot have a yumi.
-             big_deq      = (~big_empty_lo & ~big_enq & ~v_o);
+             // with early_yumi_p, a yumi on the little fifo's only word
+             // counts: waiting for v_o to fall instead can leave the
+             // little fifo empty while the big fifo has data, if a
+             // write takes the ram on the next cycle.
+             big_deq      = (~big_empty_lo & ~big_enq & little_empty_after_deq);
           end
         else
           begin
