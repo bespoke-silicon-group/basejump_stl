@@ -42,11 +42,15 @@ module bsg_mux_butterfly
     , output logic [els_p-1:0][width_p-1:0] data_o
   );
 
-  logic [lg_els_lp:0][(els_p*width_p)-1:0] data_stage;
+  // number of swap stages: 0 when els_p = 1, so that data_o = data_i
+  // (sel_i is 1 bit wide and unused, as in bsg_mux)
+  localparam stages_lp = $clog2(els_p);
+
+  logic [stages_lp:0][(els_p*width_p)-1:0] data_stage;
 
   assign data_stage[0] = data_i;
 
-  for (genvar i = 0; i < lg_els_lp; i++) begin: mux_stage
+  for (genvar i = 0; i < stages_lp; i++) begin: mux_stage
     for (genvar j = 0; j < els_p/(2**(i+1)); j++) begin: mux_swap
 
       bsg_swap #(
@@ -60,7 +64,7 @@ module bsg_mux_butterfly
     end 
   end
 
-  assign data_o = data_stage[lg_els_lp];
+  assign data_o = data_stage[stages_lp];
 
 endmodule
 
