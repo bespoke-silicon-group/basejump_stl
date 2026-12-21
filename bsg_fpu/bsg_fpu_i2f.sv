@@ -6,6 +6,12 @@
  *  Parameterized int-to-float converter.
  *  It can handle signed/unsigned integer.
  *
+ *  The integer, e_p+m_p+1 bits wide, is rounded to nearest, ties to even.
+ *  If it is too large for the format, the output is infinity with the
+ *  integer's sign. In binary16 that happens to unsigned integers of 65520
+ *  and up; formats with a narrow exponent, such as e_p=3, overflow for
+ *  most of the integer range.
+ *
  */
 
 `include "bsg_defines.sv"
@@ -111,9 +117,13 @@ module bsg_fpu_i2f
 
   //////////////////////////////////////////////
 
-  // exponent 
-  logic [e_p-1:0] exp;
-  assign exp = (e_p)'((bias_lp+e_p+m_p) - shamt_1_r);
+  // exponent, before rounding. The largest integer has exponent
+  // bias_lp+e_p+m_p, which does not fit in e_p bits when the exponent is
+  // narrow (e.g. e_p=3), so exp has room for it and for a rounding carry.
+  localparam exp_width_lp = `BSG_MAX(e_p, `BSG_WIDTH(bias_lp+width_lp));
+
+  logic [exp_width_lp-1:0] exp;
+  assign exp = (exp_width_lp)'((bias_lp+e_p+m_p) - shamt_1_r);
 
   // shifted
   logic [width_lp-1:0] shifted;
@@ -136,13 +146,19 @@ module bsg_fpu_i2f
   assign round_up = round_bit & (mantissa[0] | sticky);
 
   // round up
-  logic [width_lp-2:0] rounded;
+  logic [exp_width_lp+m_p-1:0] rounded;
   assign rounded = {exp, mantissa} + round_up;
+
+  // the rounded exponent is that of infinity or above: overflow
+  logic overflow;
+  assign overflow = (rounded[m_p+:exp_width_lp] >= (2**e_p)-1);
 
   // final result
   assign z_o = all_zero_1_r
     ? {width_lp{1'b0}}
-    : {sign_1_r, rounded};
+    : (overflow
+      ? {sign_1_r, {e_p{1'b1}}, {m_p{1'b0}}}
+      : {sign_1_r, rounded[0+:e_p+m_p]});
 
 
 endmodule
