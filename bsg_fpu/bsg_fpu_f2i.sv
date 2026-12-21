@@ -85,8 +85,13 @@ module bsg_fpu_f2i
 
   // determine shift amount
   //
+  // For an exponent in range, the shift is at most width_lp-1. That needs
+  // more than e_p bits when the exponent is narrow (e.g. e_p=3), so shamt
+  // is sized for the width rather than for the exponent.
+  localparam shamt_width_lp = `BSG_SAFE_CLOG2(width_lp)+1;
+
   logic [width_lp-1:0] preshift;
-  logic [e_p-1:0] shamt;
+  logic [shamt_width_lp-1:0] shamt;
   logic [width_lp-1:0] shifted;
 
   assign preshift = signed_i
@@ -94,10 +99,10 @@ module bsg_fpu_f2i
     : {1'b1, mantissa, {(width_lp-1-m_p){1'b0}}};
 
   assign shamt = signed_i
-    ? (e_p)'((bias_lp+width_lp-2) - exp)
-    : (e_p)'((bias_lp+width_lp-1) - exp);
+    ? (shamt_width_lp)'((bias_lp+width_lp-2) - exp)
+    : (shamt_width_lp)'((bias_lp+width_lp-1) - exp);
 
-  assign shifted = preshift >> shamt[`BSG_SAFE_CLOG2(width_lp):0];
+  assign shifted = preshift >> shamt;
 
 
   // invert
