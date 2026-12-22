@@ -67,7 +67,7 @@ module bsg_mem_multiport #(parameter `BSG_INV_PARAM(width_p)
 
    for (i = 0; i < write_ports_p; i=i+1)
      begin: w3
-        for (j = i; j < write_ports_p; j=j+1)
+        for (j = i+1; j < write_ports_p; j=j+1)
           begin: w4
              always @(posedge w_clk_i)
                assert (~(w_addr_i[i] == w_addr_i[j] && w_v_i[i] && w_v_i[j] && !write_write_same_addr_p))
