@@ -81,6 +81,10 @@ bfloat16      8                 7
 4.  bsg_fpu_i2f
     - 1-stage pipeline
     - there is a port (signed_i) to decide whether the input integer is signed or unsigned.
+    - rounding mode is "round to nearest even".
+    - If the integer is too large for the format, the output is infinity. This happens only
+      when the integer range exceeds the format's, such as for unsigned binary16 integers
+      of 65520 and up, or in formats with a narrow exponent (e_p=3).
 
 5.  bsg_fpu_f2i
     - No pipeline stage.
