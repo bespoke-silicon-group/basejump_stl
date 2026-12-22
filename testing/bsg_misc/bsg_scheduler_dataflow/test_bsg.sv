@@ -1,14 +1,17 @@
 // Check bsg_scheduler_dataflow against a reference model of its entries. The
-// model records, for each entry, whether it holds an operation and which of
-// that operation's source tags have not yet been woken up. Every cycle, the
-// test checks that an insertion is accepted exactly when an entry is free,
-// that the offered entry is free, and that an operation is selected exactly
-// when some entry is ready, and only from a ready entry. It covers three
-// configurations, with deterministic random stimulus and a mid-run reset.
+// model records, for each entry, whether it holds an operation, which of
+// that operation's source tags have not yet been woken up, and which wakeup
+// ports woke up each source in the previous cycle. Every cycle, the test
+// checks that an insertion is accepted exactly when an entry is free, that
+// the offered entry is free, that an operation is selected exactly when some
+// entry is ready, and only from a ready entry, that selected_bypass_o names
+// the port that woke up each of its sources in the previous cycle, and that
+// selected_src_tags_o returns the tags it was inserted with. It covers three
+// configurations, with random stimulus and a mid-run reset.
 //
-// The stimulus never wakes up a tag in the cycle in which an inserted
-// operation starts waiting for it, and the test does not check
-// selected_bypass_o.
+// A wakeup in the cycle of an insertion applies to the inserted operation. A
+// tag is on at most one wakeup port in a cycle. The stimulus comes from the
+// test's own random numbers, so every simulator runs the same cycles.
 `include "bsg_defines.sv"
 
 module scheduler_dataflow_checker
@@ -17,6 +20,7 @@ module scheduler_dataflow_checker
     , parameter wakeup_tags_p = 2
     , parameter tag_width_p = 3
     , parameter cycles_p = 1000
+    , parameter seed_p = 1
     )
   (input clk_i
    , output bit done_o = 1'b0
@@ -36,6 +40,7 @@ module scheduler_dataflow_checker
   logic insert_src_yumi, sel_v;
   logic [els_p-1:0] alloc_one_hot, sel_one_hot;
   logic [src_tags_p-1:0][wakeup_tags_p-1:0] sel_bypass;
+  logic [src_tags_p-1:0][tag_width_p-1:0] sel_src_tags;
 
   bsg_scheduler_dataflow #(.els_p(els_p)
                           ,.src_tags_p(src_tags_p)
@@ -52,7 +57,8 @@ module scheduler_dataflow_checker
      ,.wakeup_tags_i(wakeup_tags)
      ,.selected_operation_one_hot_o(sel_one_hot)
      ,.selected_operation_v_o(sel_v)
-     ,.selected_bypass_o(sel_bypass));
+     ,.selected_bypass_o(sel_bypass)
+     ,.selected_src_tags_o(sel_src_tags));
 
   string config_lp;
   initial config_lp = $sformatf("els_p=%0d src_tags_p=%0d wakeup_tags_p=%0d tag_width_p=%0d"
@@ -62,6 +68,20 @@ module scheduler_dataflow_checker
   bit active [els_p];
   bit waiting [els_p][src_tags_p];
   bit [tag_width_p-1:0] tags [els_p][src_tags_p];
+  bit [wakeup_tags_p-1:0] woken_by [els_p][src_tags_p];
+  bit just_inserted [els_p];   // written in the previous cycle
+  bit ready_before [els_p];    // ready in the previous cycle, and not selected
+  int woken_at_insert = 0, bypassed_at_insert = 0, bypassed_waiting = 0, selected_late = 0;
+
+  int unsigned rnd_r = seed_p;
+
+  // the next random number; the same in every simulator
+  function automatic int unsigned rnd();
+    rnd_r ^= rnd_r << 13;
+    rnd_r ^= rnd_r >> 17;
+    rnd_r ^= rnd_r << 5;
+    return rnd_r >> 4;
+  endfunction
 
   function automatic bit ready(int e);
     ready = active[e];
@@ -69,10 +89,10 @@ module scheduler_dataflow_checker
       ready &= !waiting[e][k];
   endfunction
 
-  function automatic bit woken_up(bit [tag_width_p-1:0] tag);
-    woken_up = 1'b0;
+  // the wakeup ports that carry a tag in this cycle
+  function automatic bit [wakeup_tags_p-1:0] ports_with(bit [tag_width_p-1:0] tag);
     for (int j = 0; j < wakeup_tags_p; j++)
-      woken_up |= wakeup_tags_v[j] && wakeup_tags[j] == tag;
+      ports_with[j] = wakeup_tags_v[j] && wakeup_tags[j] == tag;
   endfunction
 
   task automatic error(string message);
@@ -87,18 +107,18 @@ module scheduler_dataflow_checker
 
     @(negedge clk_i);
     reset = do_reset;
-    insert_v = 1'($urandom);
-    insert_src_tags_v = src_tags_p'($urandom);
+    insert_v = 1'(rnd());
+    insert_src_tags_v = src_tags_p'(rnd());
     for (int k = 0; k < src_tags_p; k++)
-      insert_src_tags[k] = tag_width_p'($urandom);
-    wakeup_tags_v = wakeup_tags_p'($urandom);
+      insert_src_tags[k] = tag_width_p'(rnd());
+    wakeup_tags_v = wakeup_tags_p'(rnd());
     for (int j = 0; j < wakeup_tags_p; j++)
-      wakeup_tags[j] = tag_width_p'($urandom);
-    if (insert_v)
-      for (int j = 0; j < wakeup_tags_p; j++)
-        for (int k = 0; k < src_tags_p; k++)
-          if (insert_src_tags_v[k] && wakeup_tags[j] == insert_src_tags[k])
-            wakeup_tags_v[j] = 1'b0;
+      wakeup_tags[j] = tag_width_p'(rnd());
+    // a tag is on at most one wakeup port
+    for (int j = 1; j < wakeup_tags_p; j++)
+      for (int i = 0; i < j; i++)
+        if (wakeup_tags_v[i] && wakeup_tags[i] == wakeup_tags[j])
+          wakeup_tags_v[j] = 1'b0;
 
     #1;
     any_free = 1'b0;
@@ -126,10 +146,33 @@ module scheduler_dataflow_checker
       if (sel_v !== any_ready)
         error($sformatf("an entry is ready=%b, but selected_operation_v_o=%b"
                         , any_ready, sel_v));
+      if (sel_v !== (|sel_q))
+        error($sformatf("selected_operation_v_o=%b, but selected_operation_one_hot_o=%b", sel_v, sel_q));
       for (int e = 0; e < els_p; e++)
-        if (sel_q[e] === 1'b1 && !ready(e))
-          error($sformatf("selected_operation_one_hot_o=%b selects entry %0d, which is not ready"
-                          , sel_q, e));
+        if (sel_q[e] === 1'b1) begin
+          if (!ready(e))
+            error($sformatf("selected_operation_one_hot_o=%b selects entry %0d, which is not ready"
+                            , sel_q, e));
+          else begin
+            if (ready_before[e]) selected_late++;
+            for (int k = 0; k < src_tags_p; k++) begin
+              if (sel_bypass[k] !== woken_by[e][k])
+                error($sformatf("selected_bypass_o[%0d]=%b for entry %0d, but ports %b woke it up in the previous cycle"
+                                , k, sel_bypass[k], e, woken_by[e][k]));
+              if (woken_by[e][k] != '0) begin
+                if (just_inserted[e]) bypassed_at_insert++;
+                else                  bypassed_waiting++;
+              end
+              if (sel_src_tags[k] !== tags[e][k])
+                error($sformatf("selected_src_tags_o[%0d]=%b for entry %0d, which was inserted with %b"
+                                , k, sel_src_tags[k], e, tags[e][k]));
+            end
+          end
+        end
+      if (sel_v !== 1'b1 && sel_bypass !== '0)
+        error($sformatf("no operation is selected, but selected_bypass_o=%b", sel_bypass));
+      if (sel_v !== 1'b1 && sel_src_tags !== '0)
+        error($sformatf("no operation is selected, but selected_src_tags_o=%b", sel_src_tags));
       if (accept) accepted_o++;
       if (insert_v && !any_free) rejected_o++;
       if (sel_v === 1'b1) selected_o++;
@@ -137,28 +180,40 @@ module scheduler_dataflow_checker
 
     @(posedge clk_i);
     #1;
-    for (int e = 0; e < els_p; e++)
+    for (int e = 0; e < els_p; e++) begin
+      ready_before[e] = !do_reset && ready(e) && sel_q[e] !== 1'b1;
+      just_inserted[e] = !do_reset && accept && alloc_q[e] === 1'b1;
       if (do_reset) begin
         active[e] = 1'b0;
-        for (int k = 0; k < src_tags_p; k++)
+        for (int k = 0; k < src_tags_p; k++) begin
           waiting[e][k] = 1'b0;
+          woken_by[e][k] = '0;
+        end
       end
       else if (accept && alloc_q[e] === 1'b1) begin
         active[e] = 1'b1;
         for (int k = 0; k < src_tags_p; k++) begin
-          waiting[e][k] = insert_src_tags_v[k];
           tags[e][k] = insert_src_tags[k];
+          woken_by[e][k] = insert_src_tags_v[k] ? ports_with(tags[e][k]) : '0;
+          waiting[e][k] = insert_src_tags_v[k] && woken_by[e][k] == '0;
+          if (woken_by[e][k] != '0) begin
+            woken_o++;
+            woken_at_insert++;
+          end
         end
       end
       else begin
         if (sel_q[e] === 1'b1)
           active[e] = 1'b0;
-        for (int k = 0; k < src_tags_p; k++)
-          if (waiting[e][k] && woken_up(tags[e][k])) begin
+        for (int k = 0; k < src_tags_p; k++) begin
+          woken_by[e][k] = waiting[e][k] ? ports_with(tags[e][k]) : '0;
+          if (woken_by[e][k] != '0) begin
             waiting[e][k] = 1'b0;
             woken_o++;
           end
+        end
       end
+    end
   endtask
 
   initial begin
@@ -166,11 +221,18 @@ module scheduler_dataflow_checker
     step(1'b1);
     for (int cycle = 0; cycle < cycles_p; cycle++)
       step(cycle == cycles_p / 2);
-    if (accepted_o == 0 || rejected_o == 0 || selected_o == 0 || woken_o == 0)
-      error($sformatf("weak stimulus: %0d accepted, %0d rejected, %0d selected, %0d woken"
-                      , accepted_o, rejected_o, selected_o, woken_o));
-    $display("%s: %0d accepted, %0d rejected, %0d selected, %0d sources woken, %0d errors"
-             , config_lp, accepted_o, rejected_o, selected_o, woken_o, errors_o);
+    // every kind of event must happen: a wakeup at insertion and one while
+    // waiting, a bypass after each, and a selection later than the cycle
+    // after the wakeup
+    if (accepted_o == 0 || rejected_o == 0 || selected_o == 0
+        || woken_at_insert == 0 || woken_o == woken_at_insert
+        || bypassed_at_insert == 0 || bypassed_waiting == 0 || selected_late == 0)
+      error($sformatf("weak stimulus: %0d accepted, %0d rejected, %0d selected (%0d late), %0d woken (%0d at insertion), %0d bypassed (%0d at insertion)"
+                      , accepted_o, rejected_o, selected_o, selected_late, woken_o, woken_at_insert
+                      , bypassed_at_insert + bypassed_waiting, bypassed_at_insert));
+    $display("%s: %0d accepted, %0d rejected, %0d selected (%0d late), %0d sources woken (%0d at insertion), %0d bypassed (%0d at insertion), %0d errors"
+             , config_lp, accepted_o, rejected_o, selected_o, selected_late, woken_o, woken_at_insert
+             , bypassed_at_insert + bypassed_waiting, bypassed_at_insert, errors_o);
     done_o = 1'b1;
   end
 endmodule
@@ -185,17 +247,17 @@ module test_bsg;
   bsg_nonsynth_clock_gen #(.cycle_time_p(20)) clock_gen (.o(clk));
 
   scheduler_dataflow_checker #(.els_p(4), .src_tags_p(2), .wakeup_tags_p(2)
-                              ,.tag_width_p(3)) c0
+                              ,.tag_width_p(3), .seed_p(1)) c0
     (.clk_i(clk), .done_o(done[0]), .errors_o(errors[0]), .accepted_o(accepted[0])
      ,.rejected_o(rejected[0]), .selected_o(selected[0]), .woken_o(woken[0]));
 
   scheduler_dataflow_checker #(.els_p(3), .src_tags_p(3), .wakeup_tags_p(1)
-                              ,.tag_width_p(2)) c1
+                              ,.tag_width_p(2), .seed_p(2)) c1
     (.clk_i(clk), .done_o(done[1]), .errors_o(errors[1]), .accepted_o(accepted[1])
      ,.rejected_o(rejected[1]), .selected_o(selected[1]), .woken_o(woken[1]));
 
   scheduler_dataflow_checker #(.els_p(5), .src_tags_p(1), .wakeup_tags_p(3)
-                              ,.tag_width_p(2)) c2
+                              ,.tag_width_p(4), .seed_p(3)) c2
     (.clk_i(clk), .done_o(done[2]), .errors_o(errors[2]), .accepted_o(accepted[2])
      ,.rejected_o(rejected[2]), .selected_o(selected[2]), .woken_o(woken[2]));
 
