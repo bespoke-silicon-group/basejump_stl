@@ -127,12 +127,15 @@ module bsg_fpu_add_sub
     : man_b_norm;
 
   // determine sticky bit
+  // exp_diff is resized to the width of the shift amount: zero-extended when
+  // e_p is the narrower, as in e_p=3, m_p=5, and cut to its low bits otherwise.
+  localparam sticky_shamt_width_lp = `BSG_WIDTH(m_p+3);
   logic sticky;
   bsg_fpu_sticky #(
     .width_p(m_p+3)
   ) sticky0 (
     .i({smaller_exp_man[m_p:0], 2'b0})
-    ,.shamt_i(exp_diff[`BSG_WIDTH(m_p+3)-1:0])
+    ,.shamt_i((sticky_shamt_width_lp)'(exp_diff))
     ,.sticky_o(sticky)
   );
 
