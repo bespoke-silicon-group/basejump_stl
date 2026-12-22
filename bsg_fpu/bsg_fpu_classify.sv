@@ -13,6 +13,10 @@
  *  o[7] = pos infty
  *  o[8] = sig nan
  *  o[9] = quite nan
+ *
+ *  class_o is as wide as the format, and at least 10 bits, so that formats
+ *  narrower than 10 bits (such as FP8) still get all ten class bits.
+ *  Bits above 9 are zero.
  */
 
 
@@ -23,7 +27,7 @@ module bsg_fpu_classify
     , parameter `BSG_INV_PARAM(m_p)
 
     , parameter width_lp=(e_p+m_p+1)
-    , parameter out_width_lp=width_lp
+    , parameter out_width_lp=`BSG_MAX(width_lp, 10)
   )
   (
     input [width_lp-1:0] a_i
@@ -66,7 +70,9 @@ module bsg_fpu_classify
   assign class_o[8] = sig_nan;
   assign class_o[9] = nan & ~sig_nan;
 
-  assign class_o[out_width_lp-1:10] = '0;
+  if (out_width_lp > 10) begin : upper
+    assign class_o[out_width_lp-1:10] = '0;
+  end
 
 endmodule
 
