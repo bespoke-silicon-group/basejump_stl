@@ -30,3 +30,4 @@ check:
 	$(BSG_IP_CORES_ELAB) $(TEST_MODULE)
 	$(BSG_IP_CORES_SIM) | /usr/bin/tee outfile
 	grep -Fq '[BSG_FINISH] bsg_scheduler_dataflow' outfile
+	! grep -Eq '^Error|^Fatal|BSG_ERROR' outfile
