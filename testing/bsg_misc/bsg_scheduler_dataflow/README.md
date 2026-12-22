@@ -36,3 +36,6 @@ make SIMULATOR=verilator check
 Failures call `$fatal`, and a successful run must print the `[BSG_FINISH]`
 marker and no error line. `VCS_FLAGS` and `VERILATOR_FLAGS` accept additional
 build options.
+
+`vliw/` has a second test: a small machine built around the scheduler, with
+renamed registers, functional units of several latencies, and bypasses.
