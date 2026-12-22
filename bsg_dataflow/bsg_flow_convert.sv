@@ -70,7 +70,7 @@ module bsg_flow_convert
        )
      assign fc_o = fc_i & v_i;
    // similar case but retry must be inverted
-   else if (send_v_then_yumi_p & recv_v_and_retry_p)
+   else if (send_v_then_yumi_p & (recv_v_and_retry_p | recv_v_then_retry_p))
      assign fc_o = ~fc_i & v_i;
    else if (send_ready_then_v_p & recv_v_then_yumi_p)
      // fixme fifo
@@ -84,6 +84,8 @@ module bsg_flow_convert
    else if (send_retry_then_v_p & recv_v_then_yumi_p)
      initial begin $display("### %m unhandled case requires fifo"); $finish();
  end
+   else if (send_retry_then_v_p & recv_v_then_retry_p)
+     initial begin $display("### %m unhandled case requires fifo"); $finish(); end
    else if ((send_retry_then_v_p | send_v_and_retry_p) ^ (recv_v_then_retry_p | recv_v_and_retry_p))
      assign fc_o = ~fc_i;
    else
