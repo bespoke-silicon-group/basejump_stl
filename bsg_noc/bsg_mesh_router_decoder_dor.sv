@@ -144,7 +144,7 @@ module bsg_mesh_router_decoder_dor
         assign req[RW] = y_eq & x_lt;
         assign req[W]  = 1'b0;
       end
-      else if (from_p[RN] | from_p[RS]) begin
+      else begin // from_p[RN] | from_p[RS]
         if (depopulated_p) begin
           // If depopulated, there wouldn't be these paths.
           assign req[RE] = 1'b0;
@@ -255,7 +255,7 @@ module bsg_mesh_router_decoder_dor
     end
 
   end
-  else begin
+  else if (dims_p > 1) begin
     if (XY_order_p == 0) begin
       assign req[N] = y_lt;
       assign req[S] = y_gt;
