@@ -146,7 +146,7 @@ module bsg_link_ddr_upstream
     logic [1:0][phy_width_lp-1:0] io_oddr_data_raw, io_oddr_data_final;
 
     // connect to piso
-    assign core_ss_valid_li = core_piso_valid_lo;
+    assign core_ss_valid_li = core_piso_valid_lo & (& core_piso_ready_li);
     assign core_piso_ready_li[i] = core_ss_ready_lo;
     assign core_ss_data_top = (phy_width_lp)'(core_piso_data_lo[i][ddr_width_lp-1:channel_width_p]);
 
