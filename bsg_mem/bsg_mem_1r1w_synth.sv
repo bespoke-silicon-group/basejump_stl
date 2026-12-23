@@ -42,8 +42,8 @@ module bsg_mem_1r1w_synth #(parameter `BSG_INV_PARAM(width_p)
 
   logic [width_p-1:0] mem [els_p-1:0];
 
-  wire [addr_width_lp-1:0] r_addr_li = (els_p > 0) ? r_addr_i:'0;
-  wire [addr_width_lp-1:0] w_addr_li = (els_p > 0) ? w_addr_i:'0;
+  wire [addr_width_lp-1:0] r_addr_li = (els_p > 1) ? r_addr_i:'0;
+  wire [addr_width_lp-1:0] w_addr_li = (els_p > 1) ? w_addr_i:'0;
 
   // this implementation ignores the r_v_i
   assign r_data_o = mem[r_addr_li];

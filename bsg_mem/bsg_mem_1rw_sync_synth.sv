@@ -39,7 +39,7 @@ module bsg_mem_1rw_sync_synth
     logic read_en;
     logic [width_p-1:0] data_out;
 
-    wire [addr_width_lp-1:0] addr_li = (els_p>0) ? addr_i:'0;
+    wire [addr_width_lp-1:0] addr_li = (els_p>1) ? addr_i:'0;
 
     assign read_en = v_i & ~w_i;
     assign data_out = mem[addr_r];
