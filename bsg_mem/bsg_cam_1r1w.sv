@@ -49,7 +49,7 @@ module bsg_cam_1r1w
   logic [safe_els_lp-1:0] tag_r_match_lo;
   logic [safe_els_lp-1:0] tag_empty_lo;
   logic [safe_els_lp-1:0] repl_way_lo;
-  wire [safe_els_lp-1:0] tag_w_v_li = repl_way_lo | {safe_els_lp{w_nuke_i}};
+  wire [safe_els_lp-1:0] tag_w_v_li = {safe_els_lp{w_v_i}} & (repl_way_lo | {safe_els_lp{w_nuke_i}});
   bsg_cam_1r1w_tag_array
    #(.width_p(tag_width_p)
      ,.els_p(safe_els_lp)
@@ -85,7 +85,7 @@ module bsg_cam_1r1w
      );
 
   // The data storage for the CAM
-  wire [safe_els_lp-1:0] mem_w_v_li = repl_way_lo;
+  wire [safe_els_lp-1:0] mem_w_v_li = {safe_els_lp{w_v_i & ~w_nuke_i}} & repl_way_lo;
   bsg_mem_1r1w_one_hot
    #(.width_p(data_width_p)
      ,.els_p(safe_els_lp)
