@@ -1239,12 +1239,16 @@ end
   always_ff @ (negedge clk_i) begin
     if (~reset_i) begin
       if (v_v_r) begin
+        // The tag checks apply only to requests that read the tag RAM in tl.
+        // For TAGST and uncached requests, the tag RAM output still holds an
+        // older read, or its power-up value before the first read.
+
         // check that there is no multiple hit.
-        assert($countones(tag_hit_v) <= 1)
+        assert(~decode_v_r.tag_read_op || ($countones(tag_hit_v) <= 1))
           else $error("[BSG_ERROR][BSG_CACHE] Multiple cache hit detected. %m, T=%t", $time);
 
         // check that there is at least one unlocked way in a set.
-        assert($countones(lock_v_r) < ways_p)
+        assert(~decode_v_r.tag_read_op || ($countones(lock_v_r) < ways_p))
           else $error("[BSG_ERROR][BSG_CACHE] There should be at least one unlocked way in a set. %m, T=%t", $time);
 
         // Check that client hasn't required unsupported AMO

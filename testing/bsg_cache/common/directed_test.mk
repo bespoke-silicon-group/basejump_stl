@@ -32,8 +32,11 @@ endif
 
 # VCS can return zero after $fatal. Require the test's success marker as well
 # as propagating nonzero simulator exit status through the tee pipeline.
+# VCS continues after an assertion's $error, so also fail on any
+# [BSG_ERROR] message.
 run.%:
 	$(BSG_IP_CORES_COMP) $(subst @, ,$*) $(BSG_IP_CORES_SIM_INCLUDE_DIRS) $(ALL_FILES)
 	$(BSG_IP_CORES_ELAB) $(TEST_MODULE)
 	$(BSG_IP_CORES_SIM) | /usr/bin/tee outfile
 	grep -Fq '[BSG_FINISH]' outfile
+	! grep -Fq '[BSG_ERROR]' outfile
