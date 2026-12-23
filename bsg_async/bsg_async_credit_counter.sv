@@ -88,8 +88,8 @@ module bsg_async_credit_counter #(parameter `BSG_INV_PARAM(max_tokens_p )
 
    always @(posedge r_clk_i)
      if (r_reset_i)
-       // fixme? not sure this constant will always do as expected
-       r_counter_r       <= { -max_tokens_p * start_full_p, { lg_credit_to_token_decimation_p  {1'b0} } };
+       // start at minus the initial credits, built at the counter's full width
+       r_counter_r       <= -(r_counter_width_lp'(max_tokens_p * start_full_p) << lg_credit_to_token_decimation_p);
      else
        r_counter_r       <= r_counter_r + r_dec_credit_i;
 
